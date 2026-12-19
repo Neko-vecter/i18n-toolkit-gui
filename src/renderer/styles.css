@@ -1,3 +1,79 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+    --font-sans: var(--font-ui);
+
+    --color-background: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-strong: var(--surface-strong);
+    --color-surface-muted: var(--surface-muted);
+    --color-surface-subtle: var(--surface-subtle);
+    --color-sidebar: var(--sidebar);
+    --color-border: var(--border);
+    --color-border-soft: var(--border-soft);
+    --color-foreground: var(--text);
+    --color-muted: var(--muted);
+    --color-muted-strong: var(--muted-strong);
+    --color-accent: var(--accent);
+    --color-accent-dark: var(--accent-dark);
+    --color-accent-darker: var(--accent-darker);
+    --color-accent-darkest: var(--accent-darkest);
+    --color-accent-light: var(--accent-light);
+    --color-accent-lighter: var(--accent-lighter);
+    --color-accent-lightest: var(--accent-lightest);
+    --color-accent-strong: var(--accent-strong);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-secondary: var(--accent-secondary);
+    --color-accent-secondary-soft: var(--accent-secondary-soft);
+    --color-accent-secondary-tint: var(--accent-secondary-tint);
+    --color-accent-secondary-mark: var(--accent-secondary-mark);
+    --color-accent-tint: var(--accent-tint);
+    --color-selection-text: var(--selection-text);
+    --color-selection-bg: var(--selection-bg);
+    --color-surface-hover: var(--surface-hover);
+    --color-on-accent: var(--on-accent);
+    --color-button-muted: var(--button-muted-bg);
+    --color-window-close: var(--window-close-bg);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-bg);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-bg);
+    --color-warning: var(--warning);
+    --color-code: var(--code-bg);
+    --color-code-text: var(--code-text);
+    --color-code-heading: var(--code-heading);
+    --color-code-border: var(--code-border);
+    --color-overlay: var(--overlay);
+    --color-focus-ring: var(--focus-ring);
+
+    --radius-xs: var(--corner-xs);
+    --radius-tight: var(--corner-tight);
+    --radius-micro: var(--corner-micro);
+    --radius-sm: var(--corner-sm);
+    --radius-md: var(--corner-md);
+    --radius-pill: var(--corner-pill);
+
+    --width-sidebar: var(--layout-sidebar-width);
+    --width-settings-panel: var(--layout-settings-panel-width);
+    --width-content: var(--layout-content-width);
+    --height-titlebar: var(--layout-titlebar-height);
+
+    --shadow-menu: var(--elevation-menu);
+    --shadow-dropdown: var(--elevation-dropdown);
+    --shadow-panel: var(--elevation-panel);
+    --shadow-dialog: var(--elevation-dialog);
+    --shadow-log: var(--elevation-log);
+}
+
+@theme {
+    --breakpoint-mobile: 45rem;
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @font-face {
     font-family: "HarmonyOS Sans SC";
     src: url("./generated-fonts/HarmonyOS_Sans_SC_Regular.ttf")
@@ -12,15 +88,22 @@
     font-display: swap;
 }
 
+@layer components {
 * {
     box-sizing: border-box;
 }
 
 :root {
+    color-scheme: light;
+    --font-ui:
+        "HarmonyOS Sans SC", Inter, ui-sans-serif, system-ui, -apple-system,
+        BlinkMacSystemFont, "Segoe UI", sans-serif;
+
     --bg: #f7f4ee;
     --surface: #fffdfa;
     --surface-strong: #ffffff;
     --surface-muted: #f8f6f1;
+    --surface-subtle: #f9f7f2;
     --sidebar: #fbfaf7;
     --border: #ddd6cc;
     --border-soft: #e7dfd4;
@@ -38,9 +121,39 @@
     --accent-soft: #e2feff;
     --success: #256a54;
     --success-bg: #e7f2ec;
+    --warning: #9b5f18;
     --danger: #9b2c1f;
     --danger-bg: #f8e9e4;
     --code-bg: #211f1d;
+    --on-accent: #ffffff;
+    --window-close-bg: #c42b1c;
+    --accent-secondary: #2f5f7b;
+    --accent-secondary-soft: #e8f2f5;
+    --accent-secondary-tint: rgba(47, 95, 123, 0.12);
+    --accent-secondary-mark: #d7e9ee;
+    --button-muted-bg: #ebe5dc;
+    --selection-text: #123447;
+    --selection-bg: rgba(0, 193, 195, 0.15);
+    --surface-hover: rgba(0, 0, 0, 0.05);
+    --accent-tint: rgba(0, 193, 195, 0.12);
+    --scrollbar-thumb: rgba(120, 120, 120, 0.32);
+    --scrollbar-thumb-hover: rgba(120, 120, 120, 0.52);
+    --overlay: rgba(15, 23, 32, 0.38);
+    --code-text: #f7efe7;
+    --code-heading: #f4dbc0;
+    --code-border: rgba(255, 255, 255, 0.12);
+    --focus-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+    --elevation-menu: 0 12px 28px rgba(0, 0, 0, 0.2);
+    --elevation-dropdown: 0 12px 28px rgba(20, 24, 31, 0.18);
+    --elevation-panel: -20px 0 40px rgba(0, 0, 0, 0.18);
+    --elevation-dialog: 0 20px 50px rgba(0, 0, 0, 0.28);
+    --elevation-log: 0 14px 30px rgba(34, 31, 28, 0.28);
+    --layout-titlebar-height: 36px;
+    --layout-sidebar-width: 320px;
+    --layout-settings-panel-width: 360px;
+    --layout-content-width: 920px;
+    --corner-micro: 3px;
+    --corner-tight: 5px;
     --corner-xs: 8px;
     --corner-sm: 16px;
     --corner-md: 32px;
@@ -49,10 +162,12 @@
 }
 
 :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #0f1318;
     --surface: #171b22;
     --surface-strong: #11161d;
     --surface-muted: #151a21;
+    --surface-subtle: #151a21;
     --sidebar: #12171e;
     --border: #2a313b;
     --border-soft: #222a34;
@@ -70,9 +185,30 @@
     --accent-soft: #07383d;
     --success: #67d6a3;
     --success-bg: #12271f;
+    --warning: #e6b566;
     --danger: #fca5a5;
     --danger-bg: #321817;
     --code-bg: #080b10;
+    --accent-secondary: #8ac4df;
+    --accent-secondary-soft: #1c2e3b;
+    --accent-secondary-tint: rgba(138, 196, 223, 0.14);
+    --accent-secondary-mark: #1c2e3b;
+    --button-muted-bg: #202731;
+    --selection-text: #c7ffff;
+    --selection-bg: rgba(0, 193, 195, 0.2);
+    --surface-hover: rgba(255, 255, 255, 0.06);
+    --accent-tint: rgba(0, 193, 195, 0.16);
+    --scrollbar-thumb: rgba(190, 205, 221, 0.28);
+    --scrollbar-thumb-hover: rgba(190, 205, 221, 0.48);
+    --overlay: rgba(0, 0, 0, 0.55);
+    --code-text: #e5e7eb;
+    --code-heading: #c0c7d1;
+    --code-border: rgba(255, 255, 255, 0.12);
+    --elevation-menu: 0 12px 28px rgba(0, 0, 0, 0.42);
+    --elevation-dropdown: 0 12px 28px rgba(0, 0, 0, 0.38);
+    --elevation-panel: -20px 0 40px rgba(0, 0, 0, 0.36);
+    --elevation-dialog: 0 20px 50px rgba(0, 0, 0, 0.5);
+    --elevation-log: 0 14px 30px rgba(0, 0, 0, 0.5);
 }
 
 /* Apply G2-style continuous corners to every rounded UI element. Elements
@@ -85,15 +221,7 @@
 
 body {
     margin: 0;
-    font-family:
-        "HarmonyOS Sans SC",
-        Inter,
-        ui-sans-serif,
-        system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        sans-serif;
+    font-family: var(--font-ui);
     color: var(--text);
     background: var(--bg);
 }
@@ -104,7 +232,7 @@ body {
 }
 
 *:hover {
-    scrollbar-color: rgba(120, 120, 120, 0.32) transparent;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -124,11 +252,11 @@ body {
 }
 
 *:hover::-webkit-scrollbar-thumb {
-    background-color: rgba(120, 120, 120, 0.32);
+    background-color: var(--scrollbar-thumb);
 }
 
 *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(120, 120, 120, 0.52);
+    background-color: var(--scrollbar-thumb-hover);
 }
 
 button,
@@ -145,7 +273,7 @@ button {
 .window-shell {
     display: grid;
     height: 100vh;
-    grid-template-rows: 36px minmax(0, 1fr);
+    grid-template-rows: var(--layout-titlebar-height) minmax(0, 1fr);
     overflow: hidden;
     background: var(--bg);
 }
@@ -258,13 +386,13 @@ button {
 }
 
 .window-controls button.close:hover {
-    color: #fff;
-    background: #c42b1c;
+    color: var(--on-accent);
+    background: var(--window-close-bg);
 }
 
 .app-shell {
     display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     overflow: hidden;
@@ -277,8 +405,8 @@ button {
     min-height: 0;
     flex-direction: column;
     overflow: hidden;
-    border-right: 1px solid #d8d2c8;
-    background: #fbfaf7;
+    border-right: 1px solid var(--border);
+    background: var(--sidebar);
 }
 
 .sidebar-top {
@@ -287,7 +415,7 @@ button {
     gap: 10px;
     align-items: center;
     padding: 16px;
-    border-bottom: 1px solid #e4ded3;
+    border-bottom: 1px solid var(--border-soft);
 }
 
 .sidebar-actions {
@@ -296,7 +424,7 @@ button {
 }
 
 .project-label {
-    color: #63707d;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
@@ -305,7 +433,7 @@ button {
 .project-path {
     overflow: hidden;
     margin-top: 4px;
-    color: #252a31;
+    color: var(--text);
     font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -317,7 +445,7 @@ button {
     align-items: center;
     gap: 5px;
     margin-top: 7px;
-    color: #9b5f18;
+    color: var(--warning);
     font-size: 12px;
     font-weight: 750;
 }
@@ -341,8 +469,8 @@ button {
 .icon-button {
     width: 36px;
     height: 36px;
-    color: #2f5f7b;
-    background: #e8f2f5;
+    color: var(--accent-secondary);
+    background: var(--accent-secondary-soft);
 }
 
 .search-box {
@@ -352,10 +480,10 @@ button {
     align-items: center;
     margin: 12px;
     padding: 8px 10px;
-    border: 1px solid #d8d2c8;
+    border: 1px solid var(--border);
     border-radius: var(--corner-md);
-    background: #fff;
-    color: #63707d;
+    background: var(--surface-strong);
+    color: var(--muted);
 }
 
 .search-box input {
@@ -393,7 +521,7 @@ button {
     padding-right: 6px;
     padding-bottom: 0;
     border-radius: var(--corner-xs);
-    color: #343b43;
+    color: var(--text);
     background: transparent;
     font-size: 13px;
     line-height: 24px;
@@ -403,7 +531,7 @@ button {
 
 .folder-row {
     grid-template-columns: 12px 15px minmax(0, 1fr);
-    color: #53606b;
+    color: var(--muted-strong);
     font-weight: 600;
 }
 
@@ -414,12 +542,12 @@ button {
 }
 
 .tree-row:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--surface-hover);
 }
 
 .tree-row.selected {
-    color: #123447;
-    background: rgba(0, 193, 195, 0.15);
+    color: var(--selection-text);
+    background: var(--selection-bg);
 }
 
 .workspace {
@@ -438,13 +566,13 @@ button {
     gap: 16px;
     align-items: center;
     padding: 12px 18px;
-    border-bottom: 1px solid #ddd6cc;
-    background: #fffdfa;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
 }
 
 .current-file {
     min-width: 0;
-    color: #1f272e;
+    color: var(--text);
     font-weight: 750;
 }
 
@@ -472,7 +600,7 @@ button {
 }
 
 .current-file small {
-    color: #9b4e26;
+    color: var(--warning);
     font-size: 12px;
     font-weight: 700;
 }
@@ -496,10 +624,10 @@ button {
     gap: 7px;
     align-items: center;
     padding: 0 10px;
-    border: 1px solid #d6d0c7;
+    border: 1px solid var(--border);
     border-radius: var(--corner-md);
-    background: #fff;
-    color: #2f5f7b;
+    background: var(--surface-strong);
+    color: var(--accent-secondary);
     cursor: pointer;
     font-weight: 800;
 }
@@ -528,7 +656,7 @@ button {
 .language-trigger span {
     min-width: 0;
     overflow: hidden;
-    color: #252a31;
+    color: var(--text);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -546,7 +674,7 @@ button {
     padding: 5px;
     border: 1px solid var(--border);
     border-radius: var(--corner-md);
-    box-shadow: 0 12px 28px rgba(20, 24, 31, 0.18);
+    box-shadow: var(--elevation-dropdown);
     background: var(--surface-strong);
 }
 
@@ -590,10 +718,10 @@ button {
     gap: 6px;
     align-items: center;
     padding: 0 9px;
-    border: 1px solid #d6d0c7;
+    border: 1px solid var(--border);
     border-radius: var(--corner-md);
-    background: #fff;
-    color: #52606c;
+    background: var(--surface-strong);
+    color: var(--muted-strong);
     font-size: 12px;
     font-weight: 800;
 }
@@ -604,7 +732,7 @@ button {
     border: 0;
     outline: 0;
     background: transparent;
-    color: #252a31;
+    color: var(--text);
     font-weight: 800;
     text-align: right;
 }
@@ -626,7 +754,7 @@ button {
 
 .block-counter {
     min-width: 58px;
-    color: #52606c;
+    color: var(--muted-strong);
     font-size: 13px;
     font-weight: 800;
     text-align: center;
@@ -636,8 +764,8 @@ button {
     height: 38px;
     border: 1px solid transparent;
     padding: 0 13px;
-    color: #26323b;
-    background: #ebe5dc;
+    color: var(--text);
+    background: var(--button-muted-bg);
     font-weight: 750;
     transition:
         border-color 120ms ease,
@@ -648,8 +776,8 @@ button {
 }
 
 .toolbar-button.strong {
-    color: #fff;
-    background: #2f5f7b;
+    color: var(--on-accent);
+    background: var(--accent-secondary);
 }
 
 .toolbar-button:disabled {
@@ -676,9 +804,9 @@ button {
     gap: 8px;
     padding: 0 18px;
     overflow: hidden;
-    border-bottom: 1px solid #e4ded3;
-    color: #63707d;
-    background: #f8f6f1;
+    border-bottom: 1px solid var(--border-soft);
+    color: var(--muted);
+    background: var(--surface-muted);
     font-size: 13px;
 }
 
@@ -689,13 +817,13 @@ button {
 }
 
 .status-line.error {
-    color: #8b2f22;
-    background: #f8e9e4;
+    color: var(--danger);
+    background: var(--danger-bg);
 }
 
 .status-line.success {
-    color: #256a54;
-    background: #e7f2ec;
+    color: var(--success);
+    background: var(--success-bg);
 }
 
 .log-toggle {
@@ -703,8 +831,8 @@ button {
     height: 24px;
     padding: 0 9px;
     border-radius: var(--corner-sm);
-    color: #2f5f7b;
-    background: rgba(47, 95, 123, 0.12);
+    color: var(--accent-secondary);
+    background: var(--accent-secondary-tint);
     cursor: pointer;
     font-size: 12px;
     font-weight: 800;
@@ -719,10 +847,10 @@ button {
     display: grid;
     height: 260px;
     grid-template-rows: 34px minmax(0, 1fr);
-    border-bottom: 1px solid #d4c9bd;
-    box-shadow: 0 14px 30px rgba(34, 31, 28, 0.28);
-    background: #211f1d;
-    color: #f7efe7;
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--elevation-log);
+    background: var(--code-bg);
+    color: var(--code-text);
 }
 
 .log-header {
@@ -730,8 +858,8 @@ button {
     align-items: center;
     justify-content: space-between;
     padding: 0 14px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-    color: #f4dbc0;
+    border-bottom: 1px solid var(--code-border);
+    color: var(--code-heading);
     font-size: 13px;
     font-weight: 800;
 }
@@ -759,7 +887,7 @@ button {
     display: grid;
     grid-row: 3;
     grid-template-rows: 42px minmax(0, 1fr);
-    background: #f9f7f2;
+    background: var(--surface-subtle);
 }
 
 .workspace > .empty-state {
@@ -875,22 +1003,50 @@ button {
 .structure-header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    border-bottom: 1px solid #ddd6cc;
-    background: #fffdfa;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
 }
 
 .structure-header div {
     display: flex;
     align-items: center;
     padding: 0 16px;
-    color: #4d5965;
+    color: var(--muted-strong);
     font-size: 13px;
     font-weight: 800;
     text-transform: uppercase;
 }
 
 .structure-header div:first-child {
-    border-right: 1px solid #ddd6cc;
+    border-right: 1px solid var(--border);
+}
+
+.structure-header .translation-heading {
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.format-table-button {
+    flex: 0 0 auto;
+    border: 1px solid var(--border);
+    border-radius: var(--corner-tight);
+    padding: 4px 9px;
+    color: var(--text);
+    background: var(--surface-muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: none;
+    cursor: pointer;
+}
+
+.format-table-button:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent-strong);
+}
+
+.format-table-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .structure-header .origin-heading {
@@ -907,7 +1063,7 @@ button {
 .structure-header .origin-reference {
     min-width: 0;
     overflow: hidden;
-    color: #687681;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -917,7 +1073,7 @@ button {
 
 .blocks {
     padding: 0;
-    background: #f9f7f2;
+    background: var(--surface-subtle);
     overflow: hidden;
 }
 
@@ -930,7 +1086,7 @@ button {
     margin: 0;
     border: 0;
     border-radius: 0;
-    background: #fff;
+    background: var(--surface-strong);
 }
 
 .single-block {
@@ -946,16 +1102,16 @@ button {
     gap: 12px;
     min-height: 38px;
     padding: 0 14px;
-    border-bottom: 1px solid #e4ded3;
-    background: #fffdfa;
-    color: #3a4650;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--surface);
+    color: var(--text);
     font-size: 13px;
     font-weight: 800;
 }
 
 .block-title code {
     overflow: hidden;
-    color: #60707c;
+    color: var(--muted-strong);
     font-size: 12px;
     font-weight: 600;
     text-overflow: ellipsis;
@@ -966,7 +1122,57 @@ button {
     min-height: 0;
     height: 100%;
     overflow: hidden;
-    background: #fff;
+    background: var(--surface-strong);
+}
+
+.monaco-editor .monaco-hover {
+    max-width: min(560px, calc(100vw - 24px));
+    box-sizing: border-box;
+}
+
+.monaco-editor .monaco-hover .hover-row .hover-row-contents {
+    overflow-wrap: anywhere;
+}
+
+.monaco-editor .monaco-hover code {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.monaco-editor .monaco-hover table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.monaco-editor .monaco-hover th {
+    width: 50%;
+    padding: 0 8px 6px 0;
+    border-bottom: 1px solid var(--vscode-editorHoverWidget-border);
+    font-size: 12px;
+    text-align: left;
+}
+
+.monaco-editor .monaco-hover td {
+    width: 50%;
+    padding: 6px 8px 0 0;
+    vertical-align: top;
+}
+
+.monaco-editor .monaco-hover pre {
+    margin: 0;
+    padding: 6px;
+    border-radius: var(--corner-micro);
+    background: var(--vscode-textCodeBlock-background);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.monaco-editor .block-reference-link-active {
+    cursor: pointer;
+    text-decoration: underline !important;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
 }
 
 .monaco-cell > section,
@@ -987,11 +1193,11 @@ button {
 }
 
 .synced-cursor-line {
-    background: rgba(0, 193, 195, 0.12);
+    background: var(--accent-tint);
 }
 
 .origin-cell {
-    border-right: 1px solid #e4ded3;
+    border-right: 1px solid var(--border-soft);
 }
 
 .origin-cell .cursors-layer,
@@ -1003,7 +1209,7 @@ button {
     display: grid;
     height: 100%;
     place-items: center;
-    color: #687681;
+    color: var(--muted);
     font-weight: 750;
 }
 
@@ -1011,7 +1217,7 @@ button {
     display: grid;
     min-height: 100%;
     place-items: center;
-    background: #f7f4ee;
+    background: var(--bg);
 }
 
 .picker-panel {
@@ -1020,9 +1226,9 @@ button {
     justify-items: center;
     gap: 18px;
     padding: 36px;
-    border: 1px solid #ddd6cc;
+    border: 1px solid var(--border);
     border-radius: var(--corner-md);
-    background: #fffdfa;
+    background: var(--surface);
 }
 
 .mark {
@@ -1031,8 +1237,8 @@ button {
     height: 64px;
     place-items: center;
     border-radius: var(--corner-md);
-    color: #2f5f7b;
-    background: #d7e9ee;
+    color: var(--accent-secondary);
+    background: var(--accent-secondary-mark);
 }
 
 .picker h1 {
@@ -1042,20 +1248,20 @@ button {
 }
 
 .picker-hint {
-    color: #63707d;
+    color: var(--muted);
     font-size: 13px;
     text-align: center;
 }
 
 .picker-hint code {
-    color: #33424d;
+    color: var(--text);
     font-family: inherit;
     font-weight: 800;
 }
 
 .error-text {
     margin: 0;
-    color: #8b2f22;
+    color: var(--danger);
     font-size: 13px;
 }
 
@@ -1131,7 +1337,7 @@ button {
 }
 
 .toolbar-button.strong {
-    color: #fff;
+    color: var(--on-accent);
     background: var(--accent);
 }
 
@@ -1176,4 +1382,5 @@ button {
 .empty-state,
 .block-title code {
     color: var(--muted);
+}
 }

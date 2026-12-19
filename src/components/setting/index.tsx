@@ -12,6 +12,7 @@ export interface AppSettings {
     wordWrap: boolean;
     syncScroll: boolean;
     minimap: boolean;
+    enableAiTranslation: boolean;
     qwenApiKey: string;
     qwenBaseUrl: string;
     qwenModel: string;
@@ -144,6 +145,19 @@ export function ControlPanel({
                         />
                         Minimap
                     </label>
+                    <label>
+                        <input
+                            type="checkbox"
+                            checked={settings.enableAiTranslation}
+                            onChange={(event) =>
+                                update(
+                                    "enableAiTranslation",
+                                    event.target.checked,
+                                )
+                            }
+                        />
+                        Enable AI translation
+                    </label>
                 </section>
                 <section className="setting-group ai-settings">
                     <label htmlFor="qwen-api-key">API key</label>
@@ -238,6 +252,10 @@ function RangeSetting({
 }
 
 function ShortcutDialog({ onClose }: { onClose: () => void }) {
+    const formatTablesShortcut = /Mac/i.test(navigator.platform)
+        ? "Shift + Option + F"
+        : "Shift + Alt + F";
+
     return (
         <div className="shortcut-dialog-backdrop" onMouseDown={onClose}>
             <section
@@ -250,7 +268,7 @@ function ShortcutDialog({ onClose }: { onClose: () => void }) {
                 <header>
                     <div>
                         <h2>Keyboard shortcuts</h2>
-                        <p>Shortcuts are currently view-only.</p>
+                        <p>Keyboard shortcuts for editing and navigation.</p>
                     </div>
                     <button
                         className="icon-button"
@@ -277,6 +295,10 @@ function ShortcutDialog({ onClose }: { onClose: () => void }) {
                     <div>
                         <dt>Save and previous key</dt>
                         <dd>Ctrl / ⌘ + B</dd>
+                    </div>
+                    <div>
+                        <dt>Format Markdown tables</dt>
+                        <dd>{formatTablesShortcut}</dd>
                     </div>
                 </dl>
             </section>

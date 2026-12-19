@@ -1,3 +1,4 @@
+@layer components {
 .project-menu-wrap {
     -webkit-app-region: no-drag;
     position: relative;
@@ -37,7 +38,7 @@
     padding: 6px;
     border: 1px solid var(--border);
     border-radius: var(--corner-md);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--elevation-menu);
     background: var(--surface);
 }
 
@@ -90,4 +91,5 @@
     height: 1px;
     margin: 5px 4px;
     background: var(--border-soft);
+}
 }

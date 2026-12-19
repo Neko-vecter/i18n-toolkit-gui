@@ -1,6 +1,6 @@
 {
   "name": "i18n-toolkit-gui",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "dist-electron/main/main.js",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@iarna/toml": "^2.2.5",
     "@monaco-editor/react": "^4.7.0",
+    "@neko-vecter-lab/i18n-toolkit": "^1.0.1",
     "harmonyos-sans": "^1.0.0",
     "lucide-react": "^1.39.0",
     "monaco-editor": "^0.55.1",
@@ -24,12 +25,14 @@
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "^26.1.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
     "electron": "^43.1.0",
     "electron-builder": "^26.15.3",
+    "tailwindcss": "4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.1.4"
   },
@@ -44,17 +47,6 @@
       "dist/**/*",
       "dist-electron/**/*",
       "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "i18n-toolkit-python",
-        "to": "i18n-toolkit-python",
-        "filter": [
-          "**/*",
-          "!**/__pycache__/**",
-          "!**/*.pyc"
-        ]
-      }
     ],
     "win": {
       "signExecutable": false

@@ -71,6 +71,7 @@ const defaultSettings: AppSettings = {
     wordWrap: true,
     syncScroll: true,
     minimap: false,
+    enableAiTranslation: true,
     qwenApiKey: "",
     qwenBaseUrl: "",
     qwenModel: "",
@@ -167,9 +168,92 @@ function editorOptions(
         detectIndentation: false,
         insertSpaces: true,
         tabSize: settings.tabSize,
+        // Match VS Code's hover behavior: let Monaco place the tooltip on the
+        // side with more available viewport space.
+        fixedOverflowWidgets: true,
+        hover: { enabled: true, above: false, sticky: true },
         wordWrap: settings.wordWrap ? "on" : "off",
         wrappingIndent: "same",
     };
+}
+
+function splitMarkdownTableRow(line: string): string[] {
+    let value = line.trim();
+    if (value.startsWith("|")) value = value.slice(1);
+    if (value.endsWith("|") && !value.endsWith("\\|")) value = value.slice(0, -1);
+    const cells: string[] = [];
+    let cell = "";
+    let escaped = false;
+    for (const character of value) {
+        if (character === "|" && !escaped) {
+            cells.push(cell.trim());
+            cell = "";
+        } else {
+            cell += character;
+        }
+        if (character === "\\") escaped = !escaped;
+        else escaped = false;
+    }
+    cells.push(cell.trim());
+    return cells;
+}
+
+function formatMarkdownTables(value: string): string {
+    const lines = value.split("\n");
+    const isSeparator = (line: string) => {
+        const cells = splitMarkdownTableRow(line);
+        return line.includes("|") && cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell));
+    };
+    let fenceMarker: string | null = null;
+    for (let index = 0; index < lines.length; index += 1) {
+        const fence = lines[index].match(/^\s*(`{3,}|~{3,})/);
+        if (fenceMarker) {
+            if (fence && fence[1][0] === fenceMarker[0] && fence[1].length >= fenceMarker.length) {
+                fenceMarker = null;
+            }
+            continue;
+        }
+        if (fence) {
+            fenceMarker = fence[1];
+            continue;
+        }
+        if (index === 0) continue;
+        if (!lines[index - 1].includes("|") || !isSeparator(lines[index])) continue;
+        const header = splitMarkdownTableRow(lines[index - 1]);
+        const separator = splitMarkdownTableRow(lines[index]);
+        let end = index + 1;
+        while (
+            end < lines.length &&
+            lines[end].includes("|") &&
+            !/^\s*(`{3,}|~{3,})/.test(lines[end])
+        ) end += 1;
+        const rows = lines
+            .slice(index + 1, end)
+            .map(splitMarkdownTableRow);
+        const columnCount = Math.max(
+            header.length,
+            separator.length,
+            ...rows.map((row) => row.length),
+        );
+        const formatRow = (cells: string[]) => {
+            const normalized = [...cells];
+            while (normalized.length < columnCount) normalized.push("");
+            return `| ${normalized.join(" | ")} |`;
+        };
+        const formatted = [formatRow(header)];
+        formatted.push(formatRow(Array.from({ length: columnCount }, (_, column) => {
+            const alignment = separator[column] ?? "-";
+            const left = alignment.startsWith(":");
+            const right = alignment.endsWith(":");
+            return `${left ? ":" : ""}-${right ? ":" : ""}`;
+        })));
+        for (const row of rows) {
+            formatted.push(formatRow(row));
+        }
+        lines.splice(index - 1, end - index + 1, ...formatted);
+        index = index - 1 + formatted.length;
+    }
+    return lines.join("\n");
 }
 
 let monacoMdxConfigured = false;
@@ -236,12 +320,20 @@ function configureMonacoMdx(monacoInstance: typeof Monaco) {
                 [/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/, "delimiter.thematic"],
                 [/^\s{0,3}>\s?/, "comment.quote"],
                 [
-                    /^\s{0,3}([-+*])(\s+\[[ xX]\])?/,
+                    /^(\s{0,3}[-+*])((?:\s+\[[ xX]\])?)/,
                     ["keyword.list", "keyword.task"],
                 ],
                 [
-                    /^\s{0,3}(\d+\.)(\s+\[[ xX]\])?/,
+                    /^(\s{0,3}\d+\.)((?:\s+\[[ xX]\])?)/,
                     ["keyword.list", "keyword.task"],
+                ],
+                [
+                    /(\{\{)([^{}\r\n]+)(\}\})/,
+                    [
+                        "delimiter.blockReference",
+                        "constant.blockReference",
+                        "delimiter.blockReference",
+                    ],
                 ],
                 [/^\s{0,3}\[[^\]]+\]:/, "string.link.definition"],
                 [/^\s*\|.*\|\s*$/, "markup.table"],
@@ -319,6 +411,14 @@ function configureMonacoMdx(monacoInstance: typeof Monaco) {
             ],
             heading: [[/$/, "", "@pop"], { include: "@markdownInline" }],
             markdownInline: [
+                [
+                    /(\{\{)([^{}\r\n]+)(\}\})/,
+                    [
+                        "delimiter.blockReference",
+                        "constant.blockReference",
+                        "delimiter.blockReference",
+                    ],
+                ],
                 [/\\[\\`*_[\]{}()#+\-.!|<>]/, "constant.escape"],
                 [
                     /&(?:#\d+|#x[\da-fA-F]+|[a-zA-Z][\w.-]+);/,
@@ -342,6 +442,14 @@ function configureMonacoMdx(monacoInstance: typeof Monaco) {
                 [/\{\/\*/, "comment", "@jsxComment"],
                 [/\/\*/, "comment", "@jsBlockComment"],
                 [/\/\/.*$/, "comment"],
+                [
+                    /(\{\{)([^{}\r\n]+)(\}\})/,
+                    [
+                        "delimiter.blockReference",
+                        "constant.blockReference",
+                        "delimiter.blockReference",
+                    ],
+                ],
                 [/\{/, "delimiter.expression", "@mdxExpression"],
                 [/\}/, "delimiter.expression", "@pop"],
                 [
@@ -426,6 +534,16 @@ function configureMonacoMdx(monacoInstance: typeof Monaco) {
             { token: "delimiter.bracket", foreground: "4b5563" },
             { token: "delimiter.jsx", foreground: "4b5563" },
             { token: "delimiter.expression", foreground: "009a9c" },
+            {
+                token: "delimiter.blockReference",
+                foreground: "7a3f99",
+                fontStyle: "bold",
+            },
+            {
+                token: "constant.blockReference",
+                foreground: "0f766e",
+                fontStyle: "bold",
+            },
             { token: "delimiter.code", foreground: "6b7280" },
             { token: "delimiter.frontmatter", foreground: "6b7280" },
             { token: "delimiter.thematic", foreground: "6b7280" },
@@ -492,6 +610,16 @@ function configureMonacoMdx(monacoInstance: typeof Monaco) {
             { token: "delimiter.bracket", foreground: "cbd5e1" },
             { token: "delimiter.jsx", foreground: "cbd5e1" },
             { token: "delimiter.expression", foreground: "00fbfd" },
+            {
+                token: "delimiter.blockReference",
+                foreground: "c084fc",
+                fontStyle: "bold",
+            },
+            {
+                token: "constant.blockReference",
+                foreground: "5eead4",
+                fontStyle: "bold",
+            },
             { token: "delimiter.code", foreground: "94a3b8" },
             { token: "delimiter.frontmatter", foreground: "94a3b8" },
             { token: "delimiter.thematic", foreground: "94a3b8" },
@@ -541,17 +669,23 @@ function configureMonacoMdx(monacoInstance: typeof Monaco) {
 function SyncedMdxEditors({
     origin,
     translate,
+    blocks,
     onChange,
+    onOpenBlockByKey,
     disabled,
     settings,
     colorTheme,
+    formatActionRef,
 }: {
     origin: string;
     translate: string;
+    blocks: TranslationBlock[];
     onChange: (value: string) => void;
+    onOpenBlockByKey: (key: string) => void;
     disabled?: boolean;
     settings: AppSettings;
     colorTheme: "light" | "dark";
+    formatActionRef: React.MutableRefObject<(() => void) | null>;
 }) {
     const originEditor = useRef<Monaco.editor.IStandaloneCodeEditor | null>(
         null,
@@ -565,9 +699,139 @@ function SyncedMdxEditors({
     const alignmentFrame = useRef<number | null>(null);
     const alignmentUpdating = useRef(false);
     const settingsRef = useRef(settings);
+    const blocksRef = useRef(blocks);
+    const onOpenBlockByKeyRef = useRef(onOpenBlockByKey);
     const syncing = useRef(false);
 
     settingsRef.current = settings;
+    blocksRef.current = blocks;
+    onOpenBlockByKeyRef.current = onOpenBlockByKey;
+
+    const addBlockReferenceClickHandler = (
+        editor: Monaco.editor.IStandaloneCodeEditor,
+        monacoInstance: typeof Monaco,
+    ) => {
+        let hoveredPosition: { lineNumber: number; column: number } | null =
+            null;
+        let underlineDecorations: string[] = [];
+        let underlineSignature = "";
+
+        const referenceAtPosition = (
+            position: { lineNumber: number; column: number } | null,
+        ) => {
+            const model = editor.getModel();
+            if (!model || !position) {
+                return null;
+            }
+
+            const lineNumber = position.lineNumber;
+            const offset = position.column - 1;
+            const line = model.getLineContent(lineNumber);
+            for (const match of line.matchAll(/\{\{([^{}\r\n]+)\}\}/gu)) {
+                const start = match.index ?? -1;
+                if (offset < start || offset >= start + match[0].length) {
+                    continue;
+                }
+
+                const key = match[1]?.trim();
+                if (!key) {
+                    return null;
+                }
+
+                return {
+                    key,
+                    range: new monacoInstance.Range(
+                        lineNumber,
+                        start + 1,
+                        lineNumber,
+                        start + match[0].length + 1,
+                    ),
+                };
+            }
+
+            return null;
+        };
+
+        const updateUnderline = (active: boolean) => {
+            const reference = active
+                ? referenceAtPosition(hoveredPosition)
+                : null;
+            const signature = reference
+                ? `${reference.range.startLineNumber}:${reference.range.startColumn}:${reference.range.endColumn}`
+                : "";
+            if (signature === underlineSignature) {
+                return;
+            }
+
+            underlineSignature = signature;
+            underlineDecorations = editor.deltaDecorations(
+                underlineDecorations,
+                reference
+                    ? [
+                          {
+                              range: reference.range,
+                              options: {
+                                  inlineClassName:
+                                      "block-reference-link-active",
+                              },
+                          },
+                      ]
+                    : [],
+            );
+        };
+
+        const handleMouseMove = ({
+            event,
+            target,
+        }: Monaco.editor.IEditorMouseEvent) => {
+            hoveredPosition =
+                target.type ===
+                monacoInstance.editor.MouseTargetType.CONTENT_TEXT
+                    ? target.position
+                    : null;
+            updateUnderline(event.ctrlKey || event.metaKey);
+        };
+        const handleMouseLeave = () => {
+            hoveredPosition = null;
+            updateUnderline(false);
+        };
+        const handleModifierChange = (event: KeyboardEvent) => {
+            updateUnderline(event.ctrlKey || event.metaKey);
+        };
+        const handleWindowBlur = () => updateUnderline(false);
+
+        editor.onMouseMove(handleMouseMove);
+        editor.onMouseLeave(handleMouseLeave);
+        window.addEventListener("keydown", handleModifierChange, true);
+        window.addEventListener("keyup", handleModifierChange, true);
+        window.addEventListener("blur", handleWindowBlur);
+
+        editor.onMouseDown(({ event, target }) => {
+            if (
+                !event.leftButton ||
+                (!event.ctrlKey && !event.metaKey) ||
+                target.type !==
+                    monacoInstance.editor.MouseTargetType.CONTENT_TEXT
+            ) {
+                return;
+            }
+
+            const reference = referenceAtPosition(target.position);
+            if (!reference) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            onOpenBlockByKeyRef.current(reference.key);
+        });
+
+        editor.onDidDispose(() => {
+            window.removeEventListener("keydown", handleModifierChange, true);
+            window.removeEventListener("keyup", handleModifierChange, true);
+            window.removeEventListener("blur", handleWindowBlur);
+        });
+    };
 
     const clearAlignmentZones = (
         editor: Monaco.editor.IStandaloneCodeEditor | null,
@@ -704,8 +968,198 @@ function SyncedMdxEditors({
         }, 0);
     };
 
-    const mountOrigin: OnMount = (editor) => {
+    const mountOrigin: OnMount = (editor, monacoInstance) => {
         originEditor.current = editor;
+        const colorizeHoverText = async (value: string) => {
+            const escapeHtml = (text: string) =>
+                text
+                    .replace(/&/gu, "&amp;")
+                    .replace(/</gu, "&lt;")
+                    .replace(/>/gu, "&gt;")
+                    .replace(/"/gu, "&quot;")
+                    .replace(/'/gu, "&#39;");
+            const maxHtmlLength = 32_000;
+            let sourceLength = Math.min(value.length, 5_000);
+            let colorized = "";
+            try {
+                while (true) {
+                    colorized = await monacoInstance.editor.colorize(
+                        value.slice(0, sourceLength),
+                        "mdx",
+                        { tabSize: settingsRef.current.tabSize },
+                    );
+                    if (
+                        colorized.length <= maxHtmlLength ||
+                        sourceLength <= 256
+                    ) {
+                        break;
+                    }
+                    sourceLength = Math.max(
+                        256,
+                        Math.floor(sourceLength * 0.7),
+                    );
+                }
+            } catch {
+                return {
+                    html: escapeHtml(value.slice(0, sourceLength)).replace(
+                        /\r\n?|\n/gu,
+                        "<br/>",
+                    ),
+                    truncated: sourceLength < value.length,
+                };
+            }
+
+            const colorizerHost = document.createElement("div");
+            colorizerHost.className =
+                editor.getDomNode()?.className ?? "monaco-editor";
+            colorizerHost.setAttribute("aria-hidden", "true");
+            Object.assign(colorizerHost.style, {
+                position: "fixed",
+                left: "-10000px",
+                top: "0",
+                width: "1px",
+                height: "1px",
+                visibility: "hidden",
+                pointerEvents: "none",
+            });
+            colorizerHost.innerHTML = colorized;
+            document.body.appendChild(colorizerHost);
+
+            const colorAsHex = (color: string) => {
+                const channels = color.match(/[\d.]+/gu)?.slice(0, 3);
+                if (!channels || channels.length !== 3) {
+                    return undefined;
+                }
+                return `#${channels
+                    .map((channel) =>
+                        Math.round(Number(channel))
+                            .toString(16)
+                            .padStart(2, "0"),
+                    )
+                    .join("")}`;
+            };
+            const serializeNode = (node: Node): string => {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    return escapeHtml(node.textContent ?? "");
+                }
+                if (!(node instanceof HTMLElement)) {
+                    return "";
+                }
+                if (node.tagName === "BR") {
+                    return "<br/>";
+                }
+
+                let content = Array.from(node.childNodes)
+                    .map(serializeNode)
+                    .join("");
+                const classes = node.classList;
+                if (Array.from(classes).some((name) => /^mtk\d+$/u.test(name))) {
+                    const color = colorAsHex(getComputedStyle(node).color);
+                    if (color) {
+                        content = `<span style="color:${color};">${content}</span>`;
+                    }
+                }
+                if (classes.contains("mtkb")) content = `<b>${content}</b>`;
+                if (classes.contains("mtki")) content = `<i>${content}</i>`;
+                if (classes.contains("mtku")) content = `<u>${content}</u>`;
+                if (classes.contains("mtks")) content = `<s>${content}</s>`;
+                return content;
+            };
+
+            try {
+                return {
+                    html: Array.from(colorizerHost.childNodes)
+                        .map(serializeNode)
+                        .join(""),
+                    truncated: sourceLength < value.length,
+                };
+            } finally {
+                colorizerHost.remove();
+            }
+        };
+        const hoverProvider = monacoInstance.languages.registerHoverProvider(
+            "mdx",
+            {
+                async provideHover(
+                    model: Monaco.editor.ITextModel,
+                    position: Monaco.Position,
+                ) {
+                    const line = model.getLineContent(position.lineNumber);
+                    const offset = position.column - 1;
+                    for (const match of line.matchAll(
+                        /\{\{([^{}\r\n]+)\}\}/gu,
+                    )) {
+                        const start = match.index ?? -1;
+                        if (
+                            offset < start ||
+                            offset >= start + match[0].length
+                        ) {
+                            continue;
+                        }
+
+                        const key = match[1]?.trim();
+                        if (!key) {
+                            return null;
+                        }
+
+                        const referencedBlock = blocksRef.current.find(
+                            (block) =>
+                                block.key.trim().toLowerCase() ===
+                                key.toLowerCase(),
+                        );
+                        const normalizeHoverText = (value: string) =>
+                            normalizeTomlText(value)
+                                .replace(/\r\n?/gu, "\n")
+                                .replace(/\s+$/u, "");
+                        const origin = referencedBlock
+                            ? normalizeHoverText(referencedBlock.origin)
+                            : "No block matches this key.";
+                        const translation = referencedBlock
+                            ? normalizeHoverText(referencedBlock.translate)
+                            : "No block matches this key.";
+                        const originContent = origin.trim()
+                            ? origin
+                            : "No original text.";
+                        const translationContent = translation.trim()
+                            ? translation
+                            : referencedBlock
+                              ? "Not translated yet."
+                              : "No block matches this key.";
+                        const [originHtml, translationHtml] =
+                            await Promise.all([
+                                colorizeHoverText(originContent),
+                                colorizeHoverText(translationContent),
+                            ]);
+                        const originPreviewNote = originHtml.truncated
+                            ? "<br/><em>Preview truncated for size.</em>"
+                            : "";
+                        const translationPreviewNote =
+                            translationHtml.truncated
+                                ? "<br/><em>Preview truncated for size.</em>"
+                                : "";
+
+                        return {
+                            range: new monacoInstance.Range(
+                                position.lineNumber,
+                                start + 1,
+                                position.lineNumber,
+                                start + match[0].length + 1,
+                            ),
+                            contents: [
+                                {
+                                    value: `**Block reference**\n\n\`${key}\`\n\n<table><thead><tr><th>Origin</th><th>Translation</th></tr></thead><tbody><tr><td><pre>${originHtml.html}${originPreviewNote}</pre></td><td><pre>${translationHtml.html}${translationPreviewNote}</pre></td></tr></tbody></table>\n\n*Ctrl/Cmd-click to open this block.*`,
+                                    supportHtml: true,
+                                },
+                            ],
+                        };
+                    }
+
+                    return null;
+                },
+            },
+        );
+        editor.onDidDispose(() => hoverProvider.dispose());
+        addBlockReferenceClickHandler(editor, monacoInstance);
         editor.onDidScrollChange((event) => {
             if (event.scrollTopChanged) {
                 syncScroll(editor, translateEditor.current);
@@ -718,6 +1172,35 @@ function SyncedMdxEditors({
 
     const mountTranslate: OnMount = (editor, monacoInstance) => {
         translateEditor.current = editor;
+        addBlockReferenceClickHandler(editor, monacoInstance);
+        const formatTables = () => {
+            const model = editor.getModel();
+            if (!model || editor.getOption(monacoInstance.editor.EditorOption.readOnly)) return;
+            const formatted = formatMarkdownTables(model.getValue());
+            if (formatted !== model.getValue()) {
+                editor.executeEdits("format-markdown-tables", [{
+                    range: model.getFullModelRange(),
+                    text: formatted,
+                    forceMoveMarkers: true,
+                }]);
+            }
+        };
+        formatActionRef.current = formatTables;
+        editor.onDidDispose(() => {
+            if (formatActionRef.current === formatTables) {
+                formatActionRef.current = null;
+            }
+        });
+        editor.addAction({
+            id: "i18n-toolkit.format-markdown-tables",
+            label: "Format Markdown tables",
+            keybindings: [
+                monacoInstance.KeyMod.Shift |
+                    monacoInstance.KeyMod.Alt |
+                    monacoInstance.KeyCode.KeyF,
+            ],
+            run: formatTables,
+        });
         editor.addAction({
             id: "i18n-toolkit.undo-translation",
             label: "Undo translation edit",
@@ -1146,6 +1629,7 @@ function WindowFrame({
 }
 
 function App() {
+    const formatTranslationRef = useRef<(() => void) | null>(null);
     if (!window.i18nToolkit) {
         return (
             <main className="picker">
@@ -1183,6 +1667,7 @@ function App() {
     const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
     const [controlPanelOpen, setControlPanelOpen] = useState(false);
     const shortcutBusy = useRef(false);
+    const saveInFlight = useRef(false);
     const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() =>
         window.matchMedia("(prefers-color-scheme: dark)").matches
             ? "dark"
@@ -1231,7 +1716,7 @@ function App() {
     const displayedOrigin =
         referenceBlock?.translate ?? currentBlock?.origin ?? "";
 
-    function commitBlockInput(value: string) {
+    async function commitBlockInput(value: string) {
         if (!blocks.length) {
             return;
         }
@@ -1241,7 +1726,11 @@ function App() {
             ? Math.min(blocks.length, Math.max(1, parsedPosition))
             : 1;
 
-        setCurrentBlockIndex(nextPosition - 1);
+        const nextIndex = nextPosition - 1;
+        if (nextIndex !== currentBlockIndex && dirty && !(await save())) {
+            return;
+        }
+        setCurrentBlockIndex(nextIndex);
         setBlockInputValue(String(nextPosition));
         setDocumentView("detail");
     }
@@ -1249,6 +1738,16 @@ function App() {
     function openBlock(index: number) {
         setCurrentBlockIndex(Math.min(blocks.length - 1, Math.max(0, index)));
         setDocumentView("detail");
+    }
+
+    function openBlockByKey(key: string) {
+        const normalizedKey = key.trim().toLowerCase();
+        const index = blocks.findIndex(
+            (block) => block.key.trim().toLowerCase() === normalizedKey,
+        );
+        if (index !== -1) {
+            openBlock(index);
+        }
     }
 
     function updateSettings(nextSettings: AppSettings) {
@@ -1281,6 +1780,9 @@ function App() {
     }
 
     async function chooseProject() {
+        if (dirty && !(await save())) {
+            return;
+        }
         setStatus({ kind: "loading", message: "Opening project" });
         try {
             const next =
@@ -1315,7 +1817,10 @@ function App() {
         }
     }
 
-    function closeProject() {
+    async function closeProject() {
+        if (dirty && !(await save())) {
+            return;
+        }
         if ("closeProject" in window.i18nToolkit) {
             void window.i18nToolkit.closeProject();
         }
@@ -1363,28 +1868,49 @@ function App() {
         }
     }
 
+    async function selectFile(file: DocFile) {
+        if (file.relativePath === selectedFile?.relativePath) {
+            return;
+        }
+        if (dirty && !(await save())) {
+            return;
+        }
+        await loadSelected(file);
+    }
+
+    async function switchLanguage(nextLanguage: string) {
+        if (nextLanguage === language) {
+            return;
+        }
+        if (dirty && !(await save())) {
+            return;
+        }
+        setLanguage(nextLanguage);
+    }
+
     async function save(advanceAfterSave = false) {
         if (
             !project ||
             !selectedFile ||
             !document ||
+            saveInFlight.current ||
             status.kind === "saving" ||
             status.kind === "rebuilding"
         ) {
             return false;
         }
-        const mismatchedBlockIndex = blocks.findIndex(
-            (block) => !hasMatchingLineCount(block.origin, block.translate),
-        );
-        if (mismatchedBlockIndex !== -1) {
-            setCurrentBlockIndex(mismatchedBlockIndex);
-            setDocumentView("detail");
+        const activeBlock = blocks[currentBlockIndex];
+        if (!activeBlock) {
+            return false;
+        }
+        if (!hasMatchingLineCount(activeBlock.origin, activeBlock.translate)) {
             setStatus({
                 kind: "error",
-                message: `Block ${mismatchedBlockIndex + 1}: translation line count must match the original before saving.`,
+                message: `Block ${currentBlockIndex + 1}: translation line count must match the original before saving.`,
             });
             return false;
         }
+        saveInFlight.current = true;
         setStatus({ kind: "saving", message: "Saving translations" });
         try {
             const saved = (await window.i18nToolkit.saveTranslations({
@@ -1392,7 +1918,10 @@ function App() {
                 mode: project.mode,
                 language,
                 relativePath: selectedFile.relativePath,
-                blocks,
+                blockIndex: currentBlockIndex,
+                key: activeBlock.key,
+                expectedTranslate: document.blocks[currentBlockIndex]?.translate ?? "",
+                translate: activeBlock.translate,
             })) as LoadedDocument;
             setDocument(saved);
             setBlocks(saved.blocks);
@@ -1411,6 +1940,8 @@ function App() {
                 message: error instanceof Error ? error.message : String(error),
             });
             return false;
+        } finally {
+            saveInFlight.current = false;
         }
     }
 
@@ -1437,6 +1968,9 @@ function App() {
         if (!project || !selectedFile || project.mode === "separated-toml") {
             return;
         }
+        if (dirty && !(await save())) {
+            return;
+        }
         const mismatchedBlockIndex = blocks.findIndex(
             (block) => !hasMatchingLineCount(block.origin, block.translate),
         );
@@ -1458,6 +1992,7 @@ function App() {
                 mode: project.mode,
                 language,
                 relativePath: selectedFile.relativePath,
+                enableAiTranslation: settings.enableAiTranslation,
                 qwenApiKey: settings.qwenApiKey,
                 qwenBaseUrl: settings.qwenBaseUrl,
                 qwenModel: settings.qwenModel,
@@ -1790,7 +2325,7 @@ function App() {
                     <FileTree
                         files={filteredDocs}
                         selected={selectedFile?.relativePath}
-                        onSelect={(file) => void loadSelected(file)}
+                        onSelect={(file) => void selectFile(file)}
                     />
                 </aside>
 
@@ -1849,7 +2384,7 @@ function App() {
                             <LanguageDropdown
                                 value={language}
                                 languages={project.languages}
-                                onChange={setLanguage}
+                                onChange={(nextLanguage) => void switchLanguage(nextLanguage)}
                             />
                             {selectedFile && documentView === "detail" ? (
                                 <>
@@ -1876,7 +2411,7 @@ function App() {
                                                 )
                                             }
                                             onBlur={(event) =>
-                                                commitBlockInput(
+                                                void commitBlockInput(
                                                     event.currentTarget.value,
                                                 )
                                             }
@@ -1885,9 +2420,6 @@ function App() {
                                                     return;
                                                 }
                                                 event.preventDefault();
-                                                commitBlockInput(
-                                                    event.currentTarget.value,
-                                                );
                                                 event.currentTarget.blur();
                                             }}
                                         />
@@ -1895,11 +2427,7 @@ function App() {
                                     </label>
                                     <button
                                         className="toolbar-button preview-button"
-                                        onClick={() =>
-                                            setCurrentBlockIndex((index) =>
-                                                Math.max(0, index - 1),
-                                            )
-                                        }
+                                        onClick={() => void moveToAdjacentBlock(-1)}
                                         disabled={
                                             !canGoPrevious ||
                                             status.kind === "saving" ||
@@ -1915,14 +2443,7 @@ function App() {
                                     </span>
                                     <button
                                         className="toolbar-button preview-button"
-                                        onClick={() =>
-                                            setCurrentBlockIndex((index) =>
-                                                Math.min(
-                                                    blocks.length - 1,
-                                                    index + 1,
-                                                ),
-                                            )
-                                        }
+                                        onClick={() => void moveToAdjacentBlock(1)}
                                         disabled={
                                             !canGoNext ||
                                             status.kind === "saving" ||
@@ -2034,7 +2555,18 @@ function App() {
                                         </span>
                                     ) : null}
                                 </div>
-                                <div>Translation</div>
+                                <div className="translation-heading">
+                                    <span>Translation</span>
+                                    <button
+                                        className="format-table-button"
+                                        type="button"
+                                        disabled={status.kind === "saving" || status.kind === "rebuilding"}
+                                        onClick={() => formatTranslationRef.current?.()}
+                                        title={`Format Markdown tables (${/Mac/i.test(navigator.platform) ? "Shift+Option+F" : "Shift+Alt+F"})`}
+                                    >
+                                        格式化表格
+                                    </button>
+                                </div>
                             </div>
                             <div className="blocks">
                                 {currentBlock ? (
@@ -2058,12 +2590,15 @@ function App() {
                                             translate={normalizeTomlText(
                                                 currentBlock.translate,
                                             )}
+                                            blocks={blocks}
+                                            onOpenBlockByKey={openBlockByKey}
                                             disabled={
                                                 status.kind === "saving" ||
                                                 status.kind === "rebuilding"
                                             }
                                             settings={settings}
                                             colorTheme={colorTheme}
+                                            formatActionRef={formatTranslationRef}
                                             onChange={(nextValue) => {
                                                 setBlocks((current) =>
                                                     current.map(

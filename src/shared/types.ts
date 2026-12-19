@@ -56,7 +56,10 @@ export interface SaveTranslationsPayload {
   mode: ProjectMode;
   language: string;
   relativePath: string;
-  blocks: TranslationBlock[];
+  blockIndex: number;
+  key: string;
+  expectedTranslate: string;
+  translate: string;
 }
 
 export interface RebuildPayload {
@@ -67,6 +70,7 @@ export interface RebuildPayload {
   qwenApiKey?: string;
   qwenBaseUrl?: string;
   qwenModel?: string;
+  enableAiTranslation?: boolean;
 }
 
 export interface ApiError {

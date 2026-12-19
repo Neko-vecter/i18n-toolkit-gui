@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { prepareHarmonyOsFonts } from "./scripts/prepare-harmonyos-fonts.mjs";
 
@@ -14,7 +15,7 @@ const gitCommit = String(
 await prepareHarmonyOsFonts();
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [tailwindcss(), react()],
   define: {
     __VERSION__: JSON.stringify(packageJson.version),
     __GIT_COMMIT__: JSON.stringify(gitCommit)

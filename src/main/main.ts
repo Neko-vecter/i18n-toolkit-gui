@@ -1,5 +1,4 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type OpenDialogOptions } from "electron";
-import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +16,6 @@ import type {
   SaveTranslationsPayload,
   TranslationBlock
 } from "../shared/types.js";
-import { sha256KeyPrefix } from "../shared/translation.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -286,24 +284,112 @@ function parseTomlBlocks(rawToml: string): TranslationBlock[] {
   }));
 }
 
-function tomlMultiline(value: string) {
-  const normalized = value.replace(/\r\n/g, "\n");
-  const escaped = normalized.replace(/'''/g, "''\\'");
-  return `'''\n${escaped.endsWith("\n") ? escaped : `${escaped}\n`}'''`;
+function multilineTomlStringState(line: string, initial: string | null) {
+  let delimiter = initial;
+  for (let index = 0; index < line.length;) {
+    if (delimiter) {
+      if (delimiter === '"""' && line[index] === "\\") {
+        index += 2;
+      } else if (line.startsWith(delimiter, index)) {
+        delimiter = null;
+        index += 3;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+
+    const character = line[index];
+    if (character === "#") break;
+    if (line.startsWith('"""', index) || line.startsWith("'''", index)) {
+      delimiter = line.slice(index, index + 3);
+      index += 3;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      const quote = character;
+      index += 1;
+      while (index < line.length) {
+        if (quote === '"' && line[index] === "\\") {
+          index += 2;
+        } else if (line[index] === quote) {
+          index += 1;
+          break;
+        } else {
+          index += 1;
+        }
+      }
+      continue;
+    }
+    index += 1;
+  }
+  return delimiter;
 }
 
-function serializeTranslationToml(blocks: TranslationBlock[]) {
-  const lines = ["[metadata]", ""];
-
-  for (const block of blocks) {
-    lines.push("[[block]]");
-    lines.push(`key = ${JSON.stringify(block.key)}`);
-    lines.push(`origin = ${tomlMultiline(block.origin)}`);
-    lines.push(`translate = ${tomlMultiline(block.translate)}`);
-    lines.push("");
+function tomlStringEnd(source: string, start: number) {
+  const delimiter = source.startsWith('"""', start)
+    ? '"""'
+    : source.startsWith("'''", start)
+      ? "'''"
+      : source[start];
+  if (delimiter !== '"""' && delimiter !== "'''" && delimiter !== '"' && delimiter !== "'") {
+    throw new Error("The active section's translation is not stored as a TOML string.");
   }
 
-  return lines.join("\n");
+  let index = start + delimiter.length;
+  while (index < source.length) {
+    if ((delimiter === '"' || delimiter === '"""') && source[index] === "\\") {
+      index += 2;
+      continue;
+    }
+    if (source.startsWith(delimiter, index)) {
+      return index + delimiter.length;
+    }
+    index += 1;
+  }
+  throw new Error("Could not locate the end of the active section's TOML translation.");
+}
+
+function replaceTomlBlockTranslation(source: string, blockIndex: number, translation: string) {
+  let currentBlock = -1;
+  let inBlockRoot = false;
+  let multilineString: string | null = null;
+  let lineStart = 0;
+
+  while (lineStart <= source.length) {
+    const nextLineStart = source.indexOf("\n", lineStart);
+    const lineEnd = nextLineStart === -1 ? source.length : nextLineStart;
+    const line = source.slice(lineStart, lineEnd).replace(/\r$/, "");
+
+    if (!multilineString) {
+      const tableHeader = line.match(/^\s*(\[\[\s*[^\]]+\s*\]\]|\[\s*[^\]]+\s*\])\s*(?:#.*)?$/);
+      if (tableHeader) {
+        if (/^\[\[\s*block\s*\]\]$/.test(tableHeader[1])) {
+          currentBlock += 1;
+          inBlockRoot = true;
+        } else {
+          inBlockRoot = false;
+        }
+      } else if (currentBlock === blockIndex && inBlockRoot) {
+        const assignment = line.match(/^(\s*translate\s*=\s*)(.*)$/);
+        if (assignment) {
+          const valueOffset = assignment[1].length + assignment[2].search(/\S/);
+          if (valueOffset < assignment[1].length) {
+            throw new Error("The active section has an empty TOML translation value.");
+          }
+          const valueStart = lineStart + valueOffset;
+          const valueEnd = tomlStringEnd(source, valueStart);
+          const encodedValue = TOML.stringify.value(translation);
+          return `${source.slice(0, valueStart)}${encodedValue}${source.slice(valueEnd)}`;
+        }
+      }
+    }
+
+    multilineString = multilineTomlStringState(line, multilineString);
+    if (nextLineStart === -1) break;
+    lineStart = nextLineStart + 1;
+  }
+  throw new Error("Could not locate the active section's translation in the TOML file.");
 }
 
 async function loadDocument(
@@ -352,49 +438,46 @@ async function saveTranslations(payload: SaveTranslationsPayload): Promise<Loade
     throw new Error(`Cannot save translations because TOML does not exist: ${tomlPath}`);
   }
 
-  const parsed = TOML.parse(await fs.readFile(tomlPath, "utf8")) as TomlDocument;
-  const translationByKey = new Map(
-    payload.blocks.map((block) => [sha256KeyPrefix(block.key), block.translate])
-  );
+  const source = await fs.readFile(tomlPath, "utf8");
+  const parsed = TOML.parse(source) as TomlDocument;
   const blocks = Array.isArray(parsed.block) ? parsed.block : [];
+  const target = blocks[payload.blockIndex];
+  if (!target || String(target.key ?? "") !== payload.key) {
+    throw new Error("Cannot save translation because this section changed on disk. Reload the document and try again.");
+  }
+  if (String(target.translate ?? "") !== payload.expectedTranslate) {
+    throw new Error("Cannot save translation because this section was edited elsewhere. Reload the document and try again.");
+  }
 
-  const nextBlocks = blocks.map((block) => {
-    const key = String(block.key ?? "");
-    const keyPrefix = sha256KeyPrefix(key);
-    return {
-      key,
-      origin: String(block.origin ?? ""),
-      translate: translationByKey.has(keyPrefix)
-        ? (translationByKey.get(keyPrefix) ?? "")
-        : String(block.translate ?? "")
-    };
-  });
-
-  await fs.writeFile(tomlPath, serializeTranslationToml(nextBlocks), "utf8");
+  const updated = replaceTomlBlockTranslation(
+    source,
+    payload.blockIndex,
+    payload.translate
+  );
+  const updatedBlocks = (TOML.parse(updated) as TomlDocument).block ?? [];
+  if (String(updatedBlocks[payload.blockIndex]?.translate ?? "") !== payload.translate) {
+    throw new Error("Could not verify the saved translation. The TOML file was not changed.");
+  }
+  if (await fs.readFile(tomlPath, "utf8") !== source) {
+    throw new Error("Cannot save translation because the TOML file changed while saving. Reload the document and try again.");
+  }
+  await fs.writeFile(tomlPath, updated, "utf8");
   return loadDocument(payload.projectRoot, payload.language, payload.relativePath, mode);
 }
 
-function toolkitPath() {
-  const candidates = [
-    path.join(process.resourcesPath, "i18n-toolkit-python"),
-    path.join(process.cwd(), "i18n-toolkit-python"),
-    path.join(app.getAppPath(), "i18n-toolkit-python")
-  ];
-  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0];
-}
-
-function projectVenvPythonPath(projectRoot: string) {
-  const executable = process.platform === "win32" ? path.join("Scripts", "python.exe") : path.join("bin", "python");
-  const candidates = [
-    path.join(projectRoot, ".venv", executable),
-    path.join(projectRoot, "venv", executable)
-  ];
-  return candidates.find((candidate) => existsSync(candidate));
+function toolkitCliPath() {
+  const toolkitEntry = fileURLToPath(import.meta.resolve("@neko-vecter-lab/i18n-toolkit"));
+  return path.join(path.dirname(toolkitEntry), "cli", "index.js");
 }
 
 function runProcess(command: string, args: string[], cwd: string, env?: NodeJS.ProcessEnv): Promise<RebuildResult> {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, shell: false, env: env ? { ...process.env, ...env } : process.env });
+    const child = spawn(command, args, {
+      cwd,
+      shell: false,
+      windowsHide: true,
+      env: env ? { ...process.env, ...env } : process.env
+    });
     const output: string[] = [];
 
     child.stdout.on("data", (chunk) => output.push(chunk.toString()));
@@ -408,53 +491,25 @@ function runProcess(command: string, args: string[], cwd: string, env?: NodeJS.P
   });
 }
 
-function pythonScriptArgs(scriptPath: string, toolkitRoot: string, scriptArgs: string[]) {
-  const runner = [
-    "import os, runpy, sys",
-    "script = sys.argv[1]",
-    "toolkit = sys.argv[2]",
-    "sys.path.insert(0, toolkit)",
-    "sys.argv = [script, *sys.argv[3:]]",
-    "runpy.run_path(script, run_name='__main__')"
-  ].join("; ");
-
-  return ["-c", runner, scriptPath, toolkitRoot, ...scriptArgs];
-}
-
-async function runPythonScript(
-  scriptName: string,
+async function runToolkitCommand(
+  command: "extract" | "build",
   projectRoot: string,
   relativePath: string,
   language: string,
-  env?: NodeJS.ProcessEnv
+  env?: NodeJS.ProcessEnv,
+  enableAiTranslation = true
 ): Promise<RebuildResult> {
-  const toolkitRoot = toolkitPath();
-  const scriptPath = path.join(toolkitRoot, scriptName);
   const docPath = path.join("docs", relativePath);
-  const scriptArgs = ["--input", docPath, "--lang", language];
-  const projectPython = projectVenvPythonPath(projectRoot);
-  const wrappedArgs = pythonScriptArgs(scriptPath, toolkitRoot, scriptArgs);
-  const candidates = [
-    ...(projectPython ? [{ command: projectPython, args: wrappedArgs }] : []),
-    ...(process.platform === "win32"
-      ? [
-          { command: "py", args: ["-3", ...wrappedArgs] },
-          { command: "python", args: wrappedArgs }
-        ]
-      : [
-          { command: "python3", args: wrappedArgs },
-          { command: "python", args: wrappedArgs }
-        ])
-  ];
-
-  let lastResult: RebuildResult = { ok: false, output: "" };
-  for (const candidate of candidates) {
-    lastResult = await runProcess(candidate.command, candidate.args, projectRoot, env);
-    if (lastResult.ok || !lastResult.output.includes("failed to start")) {
-      return lastResult;
-    }
+  const args = [toolkitCliPath(), command, "--input", docPath, "--lang", language];
+  if (command === "extract" && !enableAiTranslation) {
+    args.push("--no-translate");
   }
-  return lastResult;
+  return runProcess(
+    process.execPath,
+    args,
+    projectRoot,
+    { ...env, ELECTRON_RUN_AS_NODE: "1" }
+  );
 }
 
 async function rebuildDocument(payload: RebuildPayload): Promise<RebuildResult> {
@@ -462,10 +517,7 @@ async function rebuildDocument(payload: RebuildPayload): Promise<RebuildResult> 
     return { ok: false, output: "Rebuild is unavailable in separated TOML mode." };
   }
 
-  const qwenEnv: NodeJS.ProcessEnv = {
-    PYTHONIOENCODING: "utf-8",
-    PYTHONUTF8: "1"
-  };
+  const qwenEnv: NodeJS.ProcessEnv = {};
   const apiKey = payload.qwenApiKey?.trim();
   const baseUrl = payload.qwenBaseUrl?.trim();
   const model = payload.qwenModel?.trim();
@@ -479,12 +531,13 @@ async function rebuildDocument(payload: RebuildPayload): Promise<RebuildResult> 
     qwenEnv.DASHSCOPE_MODEL = model;
   }
 
-  const middleware = await runPythonScript(
-    "build_file_middleware.py",
+  const middleware = await runToolkitCommand(
+    "extract",
     payload.projectRoot,
     payload.relativePath,
     payload.language,
-    qwenEnv
+    qwenEnv,
+    payload.enableAiTranslation ?? true
   );
   if (!middleware.ok) {
     return {
@@ -493,8 +546,8 @@ async function rebuildDocument(payload: RebuildPayload): Promise<RebuildResult> 
     };
   }
 
-  const i18n = await runPythonScript(
-    "build_file_i18n.py",
+  const i18n = await runToolkitCommand(
+    "build",
     payload.projectRoot,
     payload.relativePath,
     payload.language,
