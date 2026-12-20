@@ -1,6 +1,6 @@
 {
   "name": "i18n-toolkit-gui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "main": "dist-electron/main/main.js",
@@ -17,7 +17,7 @@
   "dependencies": {
     "@iarna/toml": "^2.2.5",
     "@monaco-editor/react": "^4.7.0",
-    "@neko-vecter-lab/i18n-toolkit": "^1.0.1",
+    "@neko_vecter/i18n-toolkit": "^1.0.2",
     "harmonyos-sans": "^1.0.0",
     "lucide-react": "^1.39.0",
     "monaco-editor": "^0.55.1",

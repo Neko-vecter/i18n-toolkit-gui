@@ -466,7 +466,7 @@ async function saveTranslations(payload: SaveTranslationsPayload): Promise<Loade
 }
 
 function toolkitCliPath() {
-  const toolkitEntry = fileURLToPath(import.meta.resolve("@neko-vecter-lab/i18n-toolkit"));
+  const toolkitEntry = fileURLToPath(import.meta.resolve("@neko_vecter/i18n-toolkit"));
   return path.join(path.dirname(toolkitEntry), "cli", "index.js");
 }
 

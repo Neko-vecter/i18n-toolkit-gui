@@ -327,9 +327,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@neko-vecter-lab/i18n-toolkit@npm:^1.0.1":
-  version: 1.0.1
-  resolution: "@neko-vecter-lab/i18n-toolkit@npm:1.0.1"
+"@neko_vecter/i18n-toolkit@npm:^1.0.2":
+  version: 1.0.2
+  resolution: "@neko_vecter/i18n-toolkit@npm:1.0.2"
   dependencies:
     "@iarna/toml": "npm:^3.0.0"
     remark-directive: "npm:^3.0.0"
@@ -342,7 +342,7 @@ __metadata:
     unified: "npm:^11.0.5"
   bin:
     i18n-toolkit: dist/cli/index.js
-  checksum: 10c0/0d0dacdd75de667f4bc98c5c300a446db96e210a359d22e90f53a63d93ffe87e70bd9c4a2f2b3a5d0594108aade11490dee55229a9f2bc840c893b2b7b184a6d
+  checksum: 10c0/efa4de86af1b8fa55dc519f6f48fa1ed9379510549fc4d5257a83c0bae82cf219d66aae2aa611c2fc90772a0c0cd447e649dd7fc5f7e48e55eaf2e05a62794bb
   languageName: node
   linkType: hard
 
@@ -2299,7 +2299,7 @@ __metadata:
   dependencies:
     "@iarna/toml": "npm:^2.2.5"
     "@monaco-editor/react": "npm:^4.7.0"
-    "@neko-vecter-lab/i18n-toolkit": "npm:^1.0.1"
+    "@neko_vecter/i18n-toolkit": "npm:^1.0.2"
     "@tailwindcss/vite": "npm:4.3.5"
     "@types/node": "npm:^26.1.1"
     "@types/react": "npm:^19.2.17"
