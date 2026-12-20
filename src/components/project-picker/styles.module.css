@@ -1,5 +1,5 @@
 @layer components {
-.project-picker {
+.root {
     display: grid;
     min-height: 100%;
     align-content: center;
@@ -8,14 +8,16 @@
     background: var(--bg);
     color: var(--text);
 }
-.project-picker-heading {
+
+.heading {
     display: flex;
     width: min(var(--layout-content-width), 100%);
     align-items: center;
     gap: 14px;
     margin: 0 auto;
 }
-.project-picker-mark {
+
+.mark {
     display: grid;
     width: 52px;
     height: 52px;
@@ -25,30 +27,35 @@
     color: var(--accent-strong);
     background: var(--accent-soft);
 }
-.project-picker h1,
-.project-picker h2,
-.project-picker p {
+
+.root h1,
+.root h2,
+.root p {
     margin: 0;
 }
-.project-picker h1 {
+
+.root h1 {
     font-size: 26px;
     letter-spacing: 0;
 }
-.project-picker-heading p,
-.project-picker-card p {
+
+.heading p,
+.card p {
     margin-top: 5px;
     color: var(--muted);
     font-size: 13px;
     line-height: 1.5;
 }
-.project-picker-cards {
+
+.cards {
     display: grid;
     width: min(var(--layout-content-width), 100%);
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
     margin: 0 auto;
 }
-.project-picker-card {
+
+.card {
     display: grid;
     min-height: 220px;
     align-content: space-between;
@@ -58,15 +65,18 @@
     border-radius: var(--corner-md);
     background: var(--surface);
 }
-.project-picker-card h2 {
+
+.card h2 {
     font-size: 17px;
 }
-.project-picker-card code {
+
+.card code {
     color: var(--text);
     font-family: inherit;
     font-weight: 800;
 }
-.project-picker-open {
+
+.openButton {
     display: inline-flex;
     width: fit-content;
     height: 48px;
@@ -80,10 +90,12 @@
     cursor: pointer;
     font-weight: 800;
 }
-.project-picker-open:hover {
+
+.openButton:hover {
     background: var(--accent-strong);
 }
-.project-picker-recent-list {
+
+.recentProjectList {
     display: grid;
     min-height: 112px;
     max-height: 180px;
@@ -91,7 +103,8 @@
     gap: 6px;
     overflow-y: auto;
 }
-.project-picker-recent-list button {
+
+.recentProjectButton {
     display: grid;
     width: 100%;
     grid-template-columns: auto minmax(0, 1fr);
@@ -105,29 +118,35 @@
     cursor: pointer;
     text-align: left;
 }
-.project-picker-recent-list button:hover {
+
+.recentProjectButton:hover {
     color: var(--accent-strong);
     background: var(--accent-soft);
 }
-.project-picker-recent-list svg {
+
+.recentProjectButton svg {
     grid-row: span 2;
     align-self: center;
 }
-.project-picker-recent-list span,
-.project-picker-recent-list small {
+
+.recentProjectButton span,
+.recentProjectButton small {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.project-picker-recent-list span {
+
+.recentProjectButton span {
     font-size: 13px;
     font-weight: 800;
 }
-.project-picker-recent-list small {
+
+.recentProjectButton small {
     color: var(--muted);
     font-size: 11px;
 }
-.project-picker-empty {
+
+.empty {
     display: grid;
     min-height: 72px;
     place-items: center;
@@ -136,7 +155,8 @@
     color: var(--muted);
     font-size: 13px;
 }
-.project-picker-error {
+
+.error {
     width: min(var(--layout-content-width), 100%);
     margin: 0 auto !important;
     padding: 10px 12px;
@@ -145,15 +165,18 @@
     background: var(--danger-bg);
     font-size: 13px;
 }
+
 @media (max-width: 45rem) {
-    .project-picker {
+    .root {
         align-content: start;
         padding: 20px;
     }
-    .project-picker-cards {
+
+    .cards {
         grid-template-columns: 1fr;
     }
-    .project-picker-card {
+
+    .card {
         min-height: 180px;
     }
 }

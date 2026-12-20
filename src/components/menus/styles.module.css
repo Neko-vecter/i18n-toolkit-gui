@@ -1,10 +1,10 @@
 @layer components {
-.project-menu-wrap {
+.root {
     -webkit-app-region: no-drag;
     position: relative;
 }
 
-.project-menu-trigger {
+.trigger {
     height: 24px;
     padding: 0 10px;
     border-radius: var(--corner-sm);
@@ -17,17 +17,17 @@
     font-weight: 750;
 }
 
-.project-menu-trigger:hover,
-.project-menu-trigger[aria-expanded="true"] {
+.trigger:hover,
+.trigger[aria-expanded="true"] {
     color: var(--accent-strong);
     background: var(--accent-soft);
 }
 
-.project-menu-trigger:focus-visible {
+.trigger:focus-visible {
     box-shadow: 0 0 0 2px var(--accent);
 }
 
-.project-menu {
+.menu {
     position: absolute;
     z-index: 60;
     top: calc(100% + 2px);
@@ -42,9 +42,9 @@
     background: var(--surface);
 }
 
-.project-menu button,
-.project-menu-label,
-.project-menu-empty {
+.menu button,
+.label,
+.empty {
     min-width: 0;
     padding: 8px 10px;
     color: var(--text);
@@ -52,7 +52,7 @@
     text-align: left;
 }
 
-.project-menu button {
+.menu button {
     overflow: hidden;
     border-radius: var(--corner-sm);
     background: transparent;
@@ -61,21 +61,21 @@
     white-space: nowrap;
 }
 
-.project-menu button:hover {
+.menu button:hover {
     color: var(--accent-strong);
     background: var(--accent-soft);
 }
 
-.project-menu button:disabled {
+.menu button:disabled {
     color: var(--muted);
     cursor: default;
 }
 
-.project-menu button:disabled:hover {
+.menu button:disabled:hover {
     background: transparent;
 }
 
-.project-menu-label {
+.label {
     padding-bottom: 4px;
     color: var(--muted);
     font-size: 11px;
@@ -83,11 +83,11 @@
     text-transform: uppercase;
 }
 
-.project-menu-empty {
+.empty {
     color: var(--muted);
 }
 
-.project-menu-divider {
+.divider {
     height: 1px;
     margin: 5px 4px;
     background: var(--border-soft);

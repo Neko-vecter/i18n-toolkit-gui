@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import "./styles.css";
+import styles from "./styles.module.css";
 
 interface ProjectMenuProps {
     recentProjects: string[];
@@ -14,6 +14,34 @@ function folderNameFromPath(value: string) {
     return normalized.split(/[\\/]/).pop() || normalized;
 }
 
+interface RecentProjectsProps
+    extends Pick<ProjectMenuProps, "recentProjects" | "onOpenRecent"> {}
+
+function RecentProjects({ recentProjects, onOpenRecent }: RecentProjectsProps) {
+    const visibleRecentProjects = recentProjects.slice(0, 5);
+
+    return (
+        <>
+            <div className={styles.label}>Recent Projects</div>
+            {visibleRecentProjects.length ? (
+                visibleRecentProjects.map((projectPath) => (
+                    <button
+                        key={projectPath}
+                        type="button"
+                        role="menuitem"
+                        title={projectPath}
+                        onClick={() => onOpenRecent(projectPath)}
+                    >
+                        {folderNameFromPath(projectPath)}
+                    </button>
+                ))
+            ) : (
+                <div className={styles.empty}>No recent projects</div>
+            )}
+        </>
+    );
+}
+
 export function ProjectMenu({
     recentProjects,
     hasProject,
@@ -23,7 +51,6 @@ export function ProjectMenu({
 }: ProjectMenuProps) {
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement | null>(null);
-    const visibleRecentProjects = recentProjects.slice(0, 5);
 
     useEffect(() => {
         if (!open) {
@@ -54,10 +81,20 @@ export function ProjectMenu({
         onChooseProject();
     };
 
+    const openRecentProject = (projectPath: string) => {
+        setOpen(false);
+        onOpenRecent(projectPath);
+    };
+
+    const closeProject = () => {
+        setOpen(false);
+        onCloseProject();
+    };
+
     return (
-        <div className="project-menu-wrap" ref={rootRef}>
+        <div className={styles.root} ref={rootRef}>
             <button
-                className="project-menu-trigger"
+                className={styles.trigger}
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={open}
@@ -66,38 +103,20 @@ export function ProjectMenu({
                 Project
             </button>
             {open ? (
-                <div className="project-menu" role="menu" aria-label="Project">
+                <div className={styles.menu} role="menu" aria-label="Project">
                     <button type="button" role="menuitem" onClick={chooseProject}>
                         Open Project...
                     </button>
-                    <div className="project-menu-label">Recent Projects</div>
-                    {visibleRecentProjects.length ? (
-                        visibleRecentProjects.map((projectPath) => (
-                            <button
-                                key={projectPath}
-                                type="button"
-                                role="menuitem"
-                                title={projectPath}
-                                onClick={() => {
-                                    setOpen(false);
-                                    onOpenRecent(projectPath);
-                                }}
-                            >
-                                {folderNameFromPath(projectPath)}
-                            </button>
-                        ))
-                    ) : (
-                        <div className="project-menu-empty">No recent projects</div>
-                    )}
-                    <div className="project-menu-divider" />
+                    <RecentProjects
+                        recentProjects={recentProjects}
+                        onOpenRecent={openRecentProject}
+                    />
+                    <div className={styles.divider} />
                     <button
                         type="button"
                         role="menuitem"
                         disabled={!hasProject}
-                        onClick={() => {
-                            setOpen(false);
-                            onCloseProject();
-                        }}
+                        onClick={closeProject}
                     >
                         Close Project
                     </button>
